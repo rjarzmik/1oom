@@ -1,4 +1,4 @@
-AC_INIT([1oom], [1.11.9])
+AC_INIT([1oom],[1.11.9])
 VERSION_1OOM=v1.11.9
 
 AC_ARG_ENABLE(static, AS_HELP_STRING([--enable-static], [enable static builds]))
@@ -24,7 +24,7 @@ AC_CANONICAL_HOST
 
 user_cflags=$CFLAGS
 
-AC_PROG_CC_C99
+AC_PROG_CC
 AC_PROG_CPP
 m4_ifdef([AM_PROG_AR], [AM_PROG_AR])
 AC_CHECK_TOOL(RANLIB, ranlib, :)
@@ -57,7 +57,7 @@ if test -z "$user_cflags" ; then
 fi
 
 dnl Check whether the options are OK.
-AC_PROG_CC_C99
+AC_PROG_CC
 
 
 dnl - check common stuff
@@ -251,11 +251,8 @@ if test x"$enable_hwsdl1" == "xyes"; then
             fi
             LIBS="$old_LIBS $HW_SDL1_LIBS"
 
-            AC_TRY_LINK([#include "SDL_mixer.h"],
-                        [Mix_LoadMUS(0)],
-                        [AC_MSG_RESULT(yes);
-                         have_sdl1mixer=yes],
-                        [AC_MSG_RESULT(no);
+            AC_LINK_IFELSE([AC_LANG_PROGRAM([[#include "SDL_mixer.h"]], [[Mix_LoadMUS(0)]])],[AC_MSG_RESULT(yes);
+                         have_sdl1mixer=yes],[AC_MSG_RESULT(no);
                          HW_SDL1_LIBS="$old_sdl_libs"])
 
             LIBS="$old_LIBS"
@@ -275,11 +272,8 @@ if test x"$enable_hwsdl1" == "xyes"; then
             HW_SDL1_LIBS="$HW_SDL1_LIBS -lGL"
             LIBS="$old_LIBS $HW_SDL1_LIBS"
 
-            AC_TRY_LINK([#include "SDL_opengl.h"],
-                        [glViewport(1,2,3,4)],
-                        [AC_MSG_RESULT(yes);
-                         have_sdl1gl_lib=yes],
-                        [AC_MSG_RESULT(no);
+            AC_LINK_IFELSE([AC_LANG_PROGRAM([[#include "SDL_opengl.h"]], [[glViewport(1,2,3,4)]])],[AC_MSG_RESULT(yes);
+                         have_sdl1gl_lib=yes],[AC_MSG_RESULT(no);
                          HW_SDL1_LIBS="$old_sdl_libs"])
 
             LIBS="$old_LIBS"
@@ -289,11 +283,8 @@ if test x"$enable_hwsdl1" == "xyes"; then
                 old_sdl_libs="$HW_SDL1_LIBS"
                 HW_SDL1_LIBS="$HW_SDL1_LIBS -lopengl32"
                 LIBS="$LIBS $HW_SDL1_LIBS"
-                AC_TRY_LINK([#include "SDL_opengl.h"],
-                            [glViewport(1,2,3,4)],
-                            [AC_MSG_RESULT(yes);
-                             have_sdl1gl_lib=yes],
-                            [AC_MSG_RESULT(no);
+                AC_LINK_IFELSE([AC_LANG_PROGRAM([[#include "SDL_opengl.h"]], [[glViewport(1,2,3,4)]])],[AC_MSG_RESULT(yes);
+                             have_sdl1gl_lib=yes],[AC_MSG_RESULT(no);
                              HW_SDL1_LIBS="$old_sdl_libs"])
                 LIBS="$old_LIBS"
             fi
@@ -309,15 +300,12 @@ if test x"$enable_hwsdl1" == "xyes"; then
         old_sdl_libs="$HW_SDL1_LIBS"
         HW_SDL1_LIBS="$HW_SDL1_LIBS -lSDLmain -lSDL"
         LIBS="$LIBS $HW_SDL1_LIBS"
-        AC_TRY_LINK([#include "SDL_main.h"
+        AC_LINK_IFELSE([AC_LANG_PROGRAM([[#include "SDL_main.h"
                      int main(int argc, char *argv[])
                      { return 0; }
                      #undef main
-                     #define main something_else],
-                    [return 0;],
-                    [AC_MSG_RESULT(yes);
-                     have_sdlmain=yes],
-                    [AC_MSG_RESULT(no);
+                     #define main something_else]], [[return 0;]])],[AC_MSG_RESULT(yes);
+                     have_sdlmain=yes],[AC_MSG_RESULT(no);
                      HW_SDL1_LIBS="$old_sdl_libs"])
         LIBS="$old_LIBS"
 
@@ -326,15 +314,12 @@ if test x"$enable_hwsdl1" == "xyes"; then
             old_sdl_libs="$HW_SDL1_LIBS"
             HW_SDL1_LIBS="$HW_SDL1_LIBS -lmingw32 -lSDLmain -lSDL"
             LIBS="$LIBS $HW_SDL1_LIBS"
-            AC_TRY_LINK([#include "SDL_main.h"
+            AC_LINK_IFELSE([AC_LANG_PROGRAM([[#include "SDL_main.h"
                          int main(int argc, char *argv[])
                          { return 0; }
                          #undef main
-                         #define main something_else],
-                        [return 0;],
-                        [AC_MSG_RESULT(yes);
-                         have_sdlmain=yes],
-                        [AC_MSG_RESULT(no);
+                         #define main something_else]], [[return 0;]])],[AC_MSG_RESULT(yes);
+                         have_sdlmain=yes],[AC_MSG_RESULT(no);
                          HW_SDL1_LIBS="$old_sdl_libs"])
             LIBS="$old_LIBS"
         fi
@@ -428,11 +413,8 @@ if test x"$enable_hwsdl2" != "xno"; then
             LIBS="$old_LIBS $HW_SDL2_LIBS"
 
             AS_UNSET(ac_cv_header_SDL_mixer_h)
-            AC_TRY_LINK([#include "SDL_mixer.h"],
-                        [Mix_LoadMUS(0)],
-                        [AC_MSG_RESULT(yes);
-                         have_sdl2mixer=yes],
-                        [AC_MSG_RESULT(no);
+            AC_LINK_IFELSE([AC_LANG_PROGRAM([[#include "SDL_mixer.h"]], [[Mix_LoadMUS(0)]])],[AC_MSG_RESULT(yes);
+                         have_sdl2mixer=yes],[AC_MSG_RESULT(no);
                          HW_SDL2_LIBS="$old_sdl_libs"])
 
             LIBS="$old_LIBS"
@@ -448,15 +430,12 @@ if test x"$enable_hwsdl2" != "xno"; then
         old_sdl_libs="$HW_SDL2_LIBS"
         HW_SDL2_LIBS="$HW_SDL2_LIBS -lSDL2main -lSDL2"
         LIBS="$LIBS $HW_SDL2_LIBS"
-        AC_TRY_LINK([#include "SDL_main.h"
+        AC_LINK_IFELSE([AC_LANG_PROGRAM([[#include "SDL_main.h"
                      int main(int argc, char *argv[])
                      { return 0; }
                      #undef main
-                     #define main something_else],
-                    [return 0;],
-                    [AC_MSG_RESULT(yes);
-                     have_sdl2main=yes],
-                    [AC_MSG_RESULT(no);
+                     #define main something_else]], [[return 0;]])],[AC_MSG_RESULT(yes);
+                     have_sdl2main=yes],[AC_MSG_RESULT(no);
                      HW_SDL2_LIBS="$old_sdl_libs"])
         LIBS="$old_LIBS"
 
@@ -489,17 +468,14 @@ if test x"$enable_hwalleg4" != "xno"; then
         AC_MSG_WARN([Allegro 4 headers and/or libraries missing!])
     else
         AC_MSG_CHECKING(for Allegro version 4)
-        AC_TRY_LINK([#include "allegro.h"
+        AC_LINK_IFELSE([AC_LANG_PROGRAM([[#include "allegro.h"
                     #if ALLEGRO_VERSION != 4
                     #error "not version 4"
                     #endif
-                    ],
-                [return 0;}
+                    ]], [[return 0;}
                 END_OF_MAIN()
-                int dummy(void){],
-                [AC_MSG_RESULT(yes);
-                 have_alleg4=yes],
-                [AC_MSG_RESULT(no);
+                int dummy(void){]])],[AC_MSG_RESULT(yes);
+                 have_alleg4=yes],[AC_MSG_RESULT(no);
                  have_alleg4=no])
 
         if test x"$have_alleg4" = "xyes"; then
