@@ -48,6 +48,24 @@ DOSBox application for Android and DPMI extension, for example
 CWSDPMI. You can build the 1oom executable for MSDOS using i586
 DJGPP and Allegro4.
 
+1.4 Unix (MacOS)
+----------------
+
+1oom requires the libsdl and sdl_mixer libraries at least.
+
+The prequisites can be fullfilled with :
+ - install XCode from the App Store
+ - brew install sdl2 sdl2_mixer
+ - brew install autotools automake dylibbundler
+The compile can be done along the lines :
+ - autoreconf -fi
+ - mkdir out && cd out && ../configure && make && make bindist
+ - copy the original .lbx files into :
+   MasterOrion.app/Contents/Resources/data/
+ - if you want the music, find a soundfont file (such as FluidR3_GM.sf2),
+   and copy it into MasterOrion.app/Contents/Resources
+ - copy MasterOrion.app in /Applications/
+
 
 2 Configuration
 ===============

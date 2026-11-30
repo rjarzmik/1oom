@@ -100,6 +100,14 @@ else
     is_msdos=false
 fi
 
+dnl - check for macos
+if test "x$host_vendor" = "xapple"; then
+    AC_DEFINE(IS_DARWIN,, [Compiling for Darwin/macOS])
+    is_darwin=yes
+else
+    is_darwin=false
+fi
+
 
 dnl - optional features
 
@@ -520,6 +528,13 @@ elif test x"$is_msdos" = "xyes"; then
     AM_CONDITIONAL(COMPILE_UNIX, false)
     AM_CONDITIONAL(COMPILE_WIN32, false)
     AM_CONDITIONAL(COMPILE_MSDOS, true)
+elif test x"$is_darwin" = "xyes"; then
+    OS_DIR="\$(top_builddir)/src/os/unix"
+    OS_SRC_DIR="\$(top_srcdir)/src/os/unix"
+    BINDIST_SCRIPT="\$(top_srcdir)/make-bindist_darwin.sh"
+    AM_CONDITIONAL(COMPILE_UNIX, true)
+    AM_CONDITIONAL(COMPILE_WIN32, false)
+    AM_CONDITIONAL(COMPILE_MSDOS, false)
 else
     OS_DIR="\$(top_builddir)/src/os/unix"
     OS_SRC_DIR="\$(top_srcdir)/src/os/unix"
@@ -615,6 +630,7 @@ AC_CONFIG_FILES([Makefile
                  src/game/Makefile
                  src/os/Makefile
                  src/os/unix/Makefile
+                 src/os/unix/darwin/resources/Info.plist
                  src/os/win32/Makefile
                  src/os/msdos/Makefile
                  src/ui/Makefile
