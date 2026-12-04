@@ -155,14 +155,26 @@ AC_SUBST(READLINE_LIBS)
 
 dnl - libsamplerate
 
+SAMPLERATE_CFLAGS=
 SAMPLERATE_LIBS=
 AS_IF([test x"$with_samplerate" != "xno"], [
     AC_CHECK_LIB(samplerate, src_new, [have_samplerate=yes; SAMPLERATE_LIBS="-lsamplerate"], [
+    if $pkg_config --exists samplerate; then
+        have_samplerate=yes
+	SAMPLERATE_CFLAGS="`$pkg_config --cflags samplerate`"
+        if test x"$enable_static" = "xyes"; then
+            SAMPLERATE_LIBS="`$pkg_config --libs --static samplerate`"
+        else
+            SAMPLERATE_LIBS="`$pkg_config --libs samplerate`"
+        fi
+    else
         AS_IF([test "x$with_samplerate" = "xyes"], [AC_MSG_FAILURE(
             [--with-samplerate was given, but test for libsamplerate failed])
         ])
+    fi
     ])
 ])
+AC_SUBST(SAMPLERATE_CFLAGS)
 AC_SUBST(SAMPLERATE_LIBS)
 
 if test x"$have_samplerate" = "xyes"; then

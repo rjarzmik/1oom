@@ -111,6 +111,7 @@ EXTRA_DIST = version.sh
 
 AM_CPPFLAGS = \
     @OS_INCLUDES@ \
+    @SAMPLERATE_CFLAGS@ \
     -I$(top_srcdir)/src
 
 common_libs = @OS_LIBS@
