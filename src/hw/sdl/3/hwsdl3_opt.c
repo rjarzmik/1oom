@@ -2,14 +2,12 @@
 
 #include <stdio.h>
 
-#include <SDL.h>
-
 #include "hw.h"
 #include "cfg.h"
 #include "hwsdl_opt.h"
 #include "hwsdl_audio.h"
 #include "hwsdl_video.h"
-#include "hwsdl2_video.h"
+#include "hwsdl3_video.h"
 #include "lib.h"
 #include "menu.h"
 #include "options.h"
@@ -26,28 +24,22 @@ bool hw_opt_int_scaling = false;
 #else
     bool hw_opt_nograbmouse = false;
 #endif
-#if SDL_VERSION_ATLEAST(2, 0, 18)
-    bool hw_opt_relmouse = false;
-#else
-    bool hw_opt_relmouse = true;
-#endif
+bool hw_opt_relmouse = true;
 bool hw_opt_autotrim = true;
 bool hw_opt_vsync = true;
 bool hw_opt_allow_upscaling = true;
 int hw_opt_scaling_quality = 0;
 
-#ifdef HAVE_SDL2MIXER
+#ifdef HAVE_SDL3MIXER
 #define HAVE_SDLMIXER
-#endif /* HAVE_SDL2MIXER */
+#endif /* HAVE_SDL3MIXER */
 
-#if SDL_VERSION_ATLEAST(2, 0, 12)
 static const char *hw_scaling_quality_str[3] = { "Nearest", "Linear", "Best" };
 
 static const char *hw_uiopts_scaling_quality_get(void)
 {
     return hw_scaling_quality_str[hw_opt_scaling_quality];
 }
-#endif
 
 /* -------------------------------------------------------------------------- */
 
@@ -113,13 +105,7 @@ void hw_opt_menu_make_page_video(void)
     menu_make_bool_func(menu_allocate_item(), "Borderless", &hw_opt_borderless, hw_video_toggle_borderless, MOO_KEY_o);
     menu_make_bool_func(menu_allocate_item(), "Fullscreen", &hw_opt_fullscreen, hw_video_toggle_fullscreen, MOO_KEY_f);
     menu_make_bool_func(menu_allocate_item(), "Aspect ratio correction", &hw_opt_aspect_ratio_correct, hw_video_toggle_aspect, MOO_KEY_a);
-    #if SDL_VERSION_ATLEAST(2, 0, 18)
-        menu_make_bool_func(menu_allocate_item(), "V-sync", &hw_opt_vsync, hw_video_toggle_vsync, MOO_KEY_v);
-    #endif
-    #if SDL_VERSION_ATLEAST(2, 0, 5)
-        menu_make_bool_func(menu_allocate_item(), "Integer scaling", &hw_opt_int_scaling, hw_video_toggle_int_scaling, MOO_KEY_i);
-    #endif
-    #if SDL_VERSION_ATLEAST(2, 0, 12)
-        menu_make_str_func(menu_allocate_item(), "Filter", hw_uiopts_scaling_quality_get, hw_video_filter_next, MOO_KEY_i);
-    #endif
+    menu_make_bool_func(menu_allocate_item(), "V-sync", &hw_opt_vsync, hw_video_toggle_vsync, MOO_KEY_v);
+    menu_make_bool_func(menu_allocate_item(), "Integer scaling", &hw_opt_int_scaling, hw_video_toggle_int_scaling, MOO_KEY_i);
+    menu_make_str_func(menu_allocate_item(), "Filter", hw_uiopts_scaling_quality_get, hw_video_filter_next, MOO_KEY_i);
 }

@@ -14,6 +14,7 @@ AC_ARG_ENABLE(hwsdl1gl, AS_HELP_STRING([--disable-hwsdl1gl], [disables SDL1 HW O
 AC_ARG_ENABLE(hwsdl2, AS_HELP_STRING([--disable-hwsdl2], [disables SDL2 HW]))
 AC_ARG_ENABLE(hwsdl2audio, AS_HELP_STRING([--disable-hwsdl2audio], [disables SDL2 HW audio support]))
 AC_ARG_ENABLE(hwsdl3, AS_HELP_STRING([--disable-hwsdl3], [disables SDL3 HW]))
+AC_ARG_ENABLE(hwsdl3audio, AS_HELP_STRING([--disable-hwsdl3audio], [disables SDL3 HW audio support]))
 AC_ARG_ENABLE(hwalleg4, AS_HELP_STRING([--disable-hwalleg4], [disables Allegro 4 HW]))
 
 AC_CONFIG_SRCDIR([src/main.c])
@@ -529,6 +530,39 @@ if test x"$enable_hwsdl3" != "xno"; then
         AM_CONDITIONAL(COMPILE_HW_SDL3, true)
         AM_CONDITIONAL(COMPILE_HW_SDL, true)
         have_sdl3=yes
+        have_classic_hw=yes
+
+        if test x"$enable_hwsdl3audio" != "xno"; then
+            dnl check for SDL3_mixer
+            AC_MSG_CHECKING(for the SDL3_mixer library)
+
+            old_sdl_libs="$HW_SDL3_LIBS"
+            if test x"$SDL3MIXER_LIBS" != "x"; then
+                HW_SDL3_LIBS="$HW_SDL3_LIBS $SDL3MIXER_LIBS"
+            elif $pkg_config --exists sdl3-mixer; then
+                if test x"$enable_static" = "xyes"; then
+                    HW_SDL3_LIBS="`$pkg_config --libs --static sdl3-mixer`"
+                else
+                    HW_SDL3_LIBS="`$pkg_config --libs sdl3-mixer`"
+                fi
+            else
+                HW_SDL3_LIBS="$HW_SDL3_LIBS -lSDL3_mixer"
+            fi
+            LIBS="$old_LIBS $HW_SDL3_LIBS"
+
+            AS_UNSET(ac_cv_header_SDL3_mixer_h)
+            AC_LINK_IFELSE([AC_LANG_PROGRAM([[#include "SDL3_mixer/SDL_mixer.h"]], [[MIX_Init()]])],[AC_MSG_RESULT(yes);
+                         have_sdl3mixer=yes],[AC_MSG_RESULT(no);
+                         HW_SDL3_LIBS="$old_sdl_libs"])
+
+            LIBS="$old_LIBS"
+
+            if test x"$have_sdl3mixer" = "xyes"; then
+                AC_DEFINE(HAVE_SDL3MIXER,,[Enable SDL3_mixer])
+            else
+                AC_MSG_ERROR([SDL3_mixer not found! Either install it or use --disable-hwsdl3audio to disable audio for the SDL3 binaries.])
+            fi
+        fi
     fi
     CFLAGS="$old_cflags"
     LIBS="$old_LIBS"
@@ -637,6 +671,12 @@ if test x"$enable_uiclassic" != "xno"; then
     else
         AM_CONDITIONAL(COMPILE_UICLASSIC_SDL2, false)
     fi
+    if test x"$have_sdl3" = "xyes"; then
+        AM_CONDITIONAL(COMPILE_UICLASSIC_SDL3, true)
+        have_classic_hw=yes
+    else
+        AM_CONDITIONAL(COMPILE_UICLASSIC_SDL3, false)
+    fi
     if test x"$have_alleg4" = "xyes"; then
         AM_CONDITIONAL(COMPILE_UICLASSIC_ALLEG4, true)
         have_classic_hw=yes
@@ -647,6 +687,7 @@ else
     AM_CONDITIONAL(COMPILE_UICLASSIC, false)
     AM_CONDITIONAL(COMPILE_UICLASSIC_SDL1, false)
     AM_CONDITIONAL(COMPILE_UICLASSIC_SDL2, false)
+    AM_CONDITIONAL(COMPILE_UICLASSIC_SDL3, false)
     AM_CONDITIONAL(COMPILE_UICLASSIC_ALLEG4, false)
 fi
 
@@ -662,6 +703,11 @@ if test x"$enable_tools" != "xno"; then
     else
         AM_CONDITIONAL(COMPILE_TOOLS_SDL2, false)
     fi
+    if test x"$have_sdl3" = "xyes"; then
+        AM_CONDITIONAL(COMPILE_TOOLS_SDL3, true)
+    else
+        AM_CONDITIONAL(COMPILE_TOOLS_SDL3, false)
+    fi
     if test x"$have_alleg4" = "xyes"; then
         AM_CONDITIONAL(COMPILE_TOOLS_ALLEG4, true)
     else
@@ -671,6 +717,7 @@ else
     AM_CONDITIONAL(COMPILE_TOOLS, false)
     AM_CONDITIONAL(COMPILE_TOOLS_SDL1, false)
     AM_CONDITIONAL(COMPILE_TOOLS_SDL2, false)
+    AM_CONDITIONAL(COMPILE_TOOLS_SDL3, false)
     AM_CONDITIONAL(COMPILE_TOOLS_ALLEG4, false)
 fi
 
@@ -711,6 +758,7 @@ AC_CONFIG_FILES([Makefile
                  src/hw/sdl/Makefile
                  src/hw/sdl/1/Makefile
                  src/hw/sdl/2/Makefile
+                 src/hw/sdl/3/Makefile
                  src/hw/alleg/Makefile
                  src/hw/alleg/4/Makefile
                 ])

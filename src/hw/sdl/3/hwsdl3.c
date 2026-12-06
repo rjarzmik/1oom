@@ -3,19 +3,15 @@
 #include <stdio.h>
 #include <stdlib.h>
 
-#ifdef HAVE_SDLMAIN
-#include "SDL_main.h"
-#endif
-
-#include "SDL3/SDL.h"
-#include "SDL3/SDL_keycode.h"
+#include <SDL3/SDL.h>
+#include <SDL3/SDL_keycode.h>
 
 #include "hw.h"
 #include "hwsdl_audio.h"
 #include "hwsdl_mouse.h"
 #include "hwsdl_opt.h"
 #include "hwsdl_video.h"
-#include "hwsdl2_video.h"
+#include "hwsdl3_video.h"
 #include "kbd.h"
 #include "log.h"
 #include "main.h"
@@ -25,13 +21,13 @@
 
 /* -------------------------------------------------------------------------- */
 
-const char *idstr_hw = "sdl2";
+const char *idstr_hw = "sdl3";
 
 /* -------------------------------------------------------------------------- */
 
 static mookey_t key_xlat_key[0x80];
-static mookey_t key_xlat_scan[SDL_NUM_SCANCODES];
-static char key_xlat_char[SDL_NUM_SCANCODES];
+static mookey_t key_xlat_scan[SDL_SCANCODE_COUNT];
+static char key_xlat_char[SDL_SCANCODE_COUNT];
 
 #define SDLK_TBLI_FROM_SCAN(i) ((i) & (~SDLK_SCANCODE_MASK))
 
@@ -46,11 +42,11 @@ static void build_key_xlat(void)
     key_xlat_key[SDLK_ESCAPE] = MOO_KEY_ESCAPE;
     key_xlat_key[SDLK_SPACE] = MOO_KEY_SPACE;
     key_xlat_key[SDLK_EXCLAIM] = MOO_KEY_EXCLAIM;
-    key_xlat_key[SDLK_QUOTEDBL] = MOO_KEY_QUOTEDBL;
+    key_xlat_key[SDLK_DBLAPOSTROPHE] = MOO_KEY_QUOTEDBL;
     key_xlat_key[SDLK_HASH] = MOO_KEY_HASH;
     key_xlat_key[SDLK_DOLLAR] = MOO_KEY_DOLLAR;
     key_xlat_key[SDLK_AMPERSAND] = MOO_KEY_AMPERSAND;
-    key_xlat_key[SDLK_QUOTE] = MOO_KEY_QUOTE;
+    key_xlat_key[SDLK_APOSTROPHE] = MOO_KEY_QUOTE;
     key_xlat_key[SDLK_LEFTPAREN] = MOO_KEY_LEFTPAREN;
     key_xlat_key[SDLK_RIGHTPAREN] = MOO_KEY_RIGHTPAREN;
     key_xlat_key[SDLK_ASTERISK] = MOO_KEY_ASTERISK;
@@ -81,33 +77,33 @@ static void build_key_xlat(void)
     key_xlat_key[SDLK_RIGHTBRACKET] = MOO_KEY_RIGHTBRACKET;
     key_xlat_key[SDLK_CARET] = MOO_KEY_CARET;
     key_xlat_key[SDLK_UNDERSCORE] = MOO_KEY_UNDERSCORE;
-    key_xlat_key[SDLK_BACKQUOTE] = MOO_KEY_BACKQUOTE;
-    key_xlat_key[SDLK_a] = MOO_KEY_a;
-    key_xlat_key[SDLK_b] = MOO_KEY_b;
-    key_xlat_key[SDLK_c] = MOO_KEY_c;
-    key_xlat_key[SDLK_d] = MOO_KEY_d;
-    key_xlat_key[SDLK_e] = MOO_KEY_e;
-    key_xlat_key[SDLK_f] = MOO_KEY_f;
-    key_xlat_key[SDLK_g] = MOO_KEY_g;
-    key_xlat_key[SDLK_h] = MOO_KEY_h;
-    key_xlat_key[SDLK_i] = MOO_KEY_i;
-    key_xlat_key[SDLK_j] = MOO_KEY_j;
-    key_xlat_key[SDLK_k] = MOO_KEY_k;
-    key_xlat_key[SDLK_l] = MOO_KEY_l;
-    key_xlat_key[SDLK_m] = MOO_KEY_m;
-    key_xlat_key[SDLK_n] = MOO_KEY_n;
-    key_xlat_key[SDLK_o] = MOO_KEY_o;
-    key_xlat_key[SDLK_p] = MOO_KEY_p;
-    key_xlat_key[SDLK_q] = MOO_KEY_q;
-    key_xlat_key[SDLK_r] = MOO_KEY_r;
-    key_xlat_key[SDLK_s] = MOO_KEY_s;
-    key_xlat_key[SDLK_t] = MOO_KEY_t;
-    key_xlat_key[SDLK_u] = MOO_KEY_u;
-    key_xlat_key[SDLK_v] = MOO_KEY_v;
-    key_xlat_key[SDLK_w] = MOO_KEY_w;
-    key_xlat_key[SDLK_x] = MOO_KEY_x;
-    key_xlat_key[SDLK_y] = MOO_KEY_y;
-    key_xlat_key[SDLK_z] = MOO_KEY_z;
+    key_xlat_key[SDLK_GRAVE] = MOO_KEY_BACKQUOTE;
+    key_xlat_key[SDLK_A] = MOO_KEY_a;
+    key_xlat_key[SDLK_B] = MOO_KEY_b;
+    key_xlat_key[SDLK_C] = MOO_KEY_c;
+    key_xlat_key[SDLK_D] = MOO_KEY_d;
+    key_xlat_key[SDLK_E] = MOO_KEY_e;
+    key_xlat_key[SDLK_F] = MOO_KEY_f;
+    key_xlat_key[SDLK_G] = MOO_KEY_g;
+    key_xlat_key[SDLK_H] = MOO_KEY_h;
+    key_xlat_key[SDLK_I] = MOO_KEY_i;
+    key_xlat_key[SDLK_J] = MOO_KEY_j;
+    key_xlat_key[SDLK_K] = MOO_KEY_k;
+    key_xlat_key[SDLK_L] = MOO_KEY_l;
+    key_xlat_key[SDLK_M] = MOO_KEY_m;
+    key_xlat_key[SDLK_N] = MOO_KEY_n;
+    key_xlat_key[SDLK_O] = MOO_KEY_o;
+    key_xlat_key[SDLK_P] = MOO_KEY_p;
+    key_xlat_key[SDLK_Q] = MOO_KEY_q;
+    key_xlat_key[SDLK_R] = MOO_KEY_r;
+    key_xlat_key[SDLK_S] = MOO_KEY_s;
+    key_xlat_key[SDLK_T] = MOO_KEY_t;
+    key_xlat_key[SDLK_U] = MOO_KEY_u;
+    key_xlat_key[SDLK_V] = MOO_KEY_v;
+    key_xlat_key[SDLK_W] = MOO_KEY_w;
+    key_xlat_key[SDLK_X] = MOO_KEY_x;
+    key_xlat_key[SDLK_Y] = MOO_KEY_y;
+    key_xlat_key[SDLK_Z] = MOO_KEY_z;
 
     key_xlat_scan[SDLK_TBLI_FROM_SCAN(SDLK_CAPSLOCK)] = MOO_KEY_CAPSLOCK;
 
@@ -188,9 +184,9 @@ static void build_key_xlat(void)
 static inline uint32_t mod_xlat(SDL_Keymod smod)
 {
     uint32_t mod = 0;
-    if (smod & KMOD_SHIFT) { mod |= MOO_MOD_SHIFT; }
-    if (smod & KMOD_ALT) { mod |= MOO_MOD_ALT; }
-    if (smod & KMOD_CTRL) { mod |= MOO_MOD_CTRL; }
+    if (smod & SDL_KMOD_SHIFT) { mod |= MOO_MOD_SHIFT; }
+    if (smod & SDL_KMOD_ALT) { mod |= MOO_MOD_ALT; }
+    if (smod & SDL_KMOD_CTRL) { mod |= MOO_MOD_CTRL; }
     return mod;
 }
 
@@ -202,32 +198,40 @@ static bool hw_key_press_repeat_active = true;
 #define SDL1or2Key  SDL_Keycode
 #define SDL1or2Mod  SDL_Keymod
 
+/* SDL3 renamed the KMOD_* macros; map them back so the shared hwsdl.c compiles. */
+#undef KMOD_CTRL
+#undef KMOD_ALT
+#undef KMOD_SHIFT
+#define KMOD_CTRL SDL_KMOD_CTRL
+#define KMOD_ALT SDL_KMOD_ALT
+#define KMOD_SHIFT SDL_KMOD_SHIFT
+
 #include "hwsdl.c"
 
 /* -------------------------------------------------------------------------- */
 
 static void hw_event_handle_window(SDL_WindowEvent *e)
 {
-    switch (e->event) {
-        case SDL_WINDOWEVENT_RESIZED:
+    switch (e->type) {
+        case SDL_EVENT_WINDOW_RESIZED:
             hw_video_resize(0, 0);
             break;
-        case SDL_WINDOWEVENT_EXPOSED:
+        case SDL_EVENT_WINDOW_EXPOSED:
             hw_video_update();
             break;
-        case SDL_WINDOWEVENT_FOCUS_LOST:
+        case SDL_EVENT_WINDOW_FOCUS_LOST:
             hw_mouse_ungrab();
             break;
-        case SDL_WINDOWEVENT_FOCUS_GAINED:
+        case SDL_EVENT_WINDOW_FOCUS_GAINED:
             if (!hw_opt_relmouse && hw_opt_nograbmouse) {
                 hw_mouse_grab();
             }
             break;
-        case SDL_WINDOWEVENT_MINIMIZED:
+        case SDL_EVENT_WINDOW_MINIMIZED:
             hw_video_set_visible(false);
             break;
-        case SDL_WINDOWEVENT_MAXIMIZED:
-        case SDL_WINDOWEVENT_RESTORED:
+        case SDL_EVENT_WINDOW_MAXIMIZED:
+        case SDL_EVENT_WINDOW_RESTORED:
             hw_video_set_visible(true);
             break;
         default:
@@ -251,7 +255,7 @@ int hw_init(void)
 {
     int flags = SDL_INIT_VIDEO | (opt_audio_enabled ? SDL_INIT_AUDIO : 0);
     log_message("SDL_Init\n");
-    if (SDL_Init(flags) < 0) {
+    if (!SDL_Init(flags)) {
         log_error("SDL_Init(0x%x) failed: %s\n", flags, SDL_GetError());
         return 11;
     }
@@ -260,7 +264,7 @@ int hw_init(void)
     }
     build_key_xlat();
     if (hw_opt_relmouse) {
-        SDL_EventState(SDL_MOUSEMOTION, SDL_IGNORE);
+        SDL_SetEventEnabled(SDL_EVENT_MOUSE_MOTION, false);
     }
     return 0;
 }
@@ -275,13 +279,13 @@ void hw_shutdown(void)
 
 void hw_textinput_start(void)
 {
-    SDL_StartTextInput();
+    SDL_StartTextInput(hw_video_get_window());
     hw_textinput_active = true;
 }
 
 void hw_textinput_stop(void)
 {
-    SDL_StopTextInput();
+    SDL_StopTextInput(hw_video_get_window());
     hw_textinput_active = false;
 }
 
@@ -289,12 +293,11 @@ int hw_event_handle(void)
 {
     SDL_Event e;
 
-    SDL_PumpEvents();
-
+    /* SDL_PollEvent() implicitly pumps the event queue in SDL3. */
     while (SDL_PollEvent(&e)) {
         switch (e.type) {
             uint32_t mod;
-            case SDL_KEYDOWN:
+            case SDL_EVENT_KEY_DOWN:
                 if (e.key.repeat && !hw_key_press_repeat_active) {
                     break;
                 }
@@ -302,8 +305,8 @@ int hw_event_handle(void)
                     SDL_Keycode sym;
                     SDL_Keymod smod;
                     char c;
-                    sym = e.key.keysym.sym;
-                    smod = e.key.keysym.mod;
+                    sym = e.key.key;
+                    smod = e.key.mod;
                     c = 0;
                     if (!(hw_kbd_check_hotkey(sym, smod, c))) {
                         mookey_t key;
@@ -315,7 +318,7 @@ int hw_event_handle(void)
                             }
                         } else {
                             key = key_xlat_key[sym];
-                            c = (char)sym; /* TODO SDL 2 */
+                            c = (char)sym; /* TODO SDL 3 */
                             /* ignore ASCII range when expecting SDL_TEXTINPUT */
                             if (hw_textinput_active && ((key >= MOO_KEY_SPACE) && (key <= MOO_KEY_z))) {
                                 key = MOO_KEY_LAST;
@@ -330,13 +333,13 @@ int hw_event_handle(void)
                     }
                 }
                 break;
-            case SDL_KEYUP:
+            case SDL_EVENT_KEY_UP:
                 {
                     SDL_Keycode sym;
                     SDL_Keymod smod;
                     mookey_t key;
-                    sym = e.key.keysym.sym;
-                    smod = e.key.keysym.mod;
+                    sym = e.key.key;
+                    smod = e.key.mod;
                     mod = mod_xlat(smod);
                     if (sym == SDLK_LCTRL || sym == SDLK_RCTRL) mod &= ~MOO_MOD_CTRL;
                     if (sym & SDLK_SCANCODE_MASK) {
@@ -347,52 +350,59 @@ int hw_event_handle(void)
                     kbd_set_pressed(key, mod, false);
                 }
                 break;
-            case SDL_TEXTINPUT:
+            case SDL_EVENT_TEXT_INPUT:
                 if (hw_textinput_active && (e.text.text[0] != 0)) {
                     char c = e.text.text[0];
-                    SDL_StopTextInput();
-                    SDL_StartTextInput();
+                    SDL_StopTextInput(hw_video_get_window());
+                    SDL_StartTextInput(hw_video_get_window());
                     kbd_add_keypress(MOO_KEY_UNKNOWN, 0, c);
                 }
                 break;
-            case SDL_MOUSEMOTION:
+            case SDL_EVENT_MOUSE_MOTION:
                 if (!hw_opt_relmouse && hw_mouse_enabled) {
                     int x, y;
-                    x = e.motion.x;
-                    y = e.motion.y;
+                    x = (int)e.motion.x;
+                    y = (int)e.motion.y;
                     if (hw_opt_aspect_ratio_correct) {
                         y = (y * 5 + 5) / 6;
                     }
                     mouse_set_xy_from_hw(x, y);
                 }
                 break;
-            case SDL_MOUSEBUTTONDOWN:
-            case SDL_MOUSEBUTTONUP:
-                hw_mouse_button((int)(e.button.button), (e.button.state == SDL_PRESSED));
+            case SDL_EVENT_MOUSE_BUTTON_DOWN:
+            case SDL_EVENT_MOUSE_BUTTON_UP:
+                hw_mouse_button((int)(e.button.button), e.button.down);
                 break;
-            case SDL_MOUSEWHEEL:
+            case SDL_EVENT_MOUSE_WHEEL:
                 if (e.wheel.y != 0) {
                     hw_mouse_scroll((e.wheel.y > 0) ? -1 : 1);
                 }
                 break;
-            case SDL_QUIT:
+            case SDL_EVENT_QUIT:
                 hw_audio_shutdown_pre();
                 exit(EXIT_SUCCESS);
                 break;
-            case SDL_WINDOWEVENT:
+            case SDL_EVENT_WINDOW_RESIZED:
+            case SDL_EVENT_WINDOW_EXPOSED:
+            case SDL_EVENT_WINDOW_FOCUS_LOST:
+            case SDL_EVENT_WINDOW_FOCUS_GAINED:
+            case SDL_EVENT_WINDOW_MINIMIZED:
+            case SDL_EVENT_WINDOW_MAXIMIZED:
+            case SDL_EVENT_WINDOW_RESTORED:
                 if (e.window.windowID == hw_video_get_window_id()) {
                     hw_event_handle_window(&e.window);
                 }
+                break;
             default:
                 break;
         }
     }
     if (hw_opt_relmouse) {
-        int x, y;
+        float x, y;
         SDL_GetRelativeMouseState(&x, &y);
         if (hw_mouse_enabled) {
-            if ((x != 0) || (y != 0)) {
-                hw_mouse_move(x, y);
+            if ((x != 0.0f) || (y != 0.0f)) {
+                hw_mouse_move((int)x, (int)y);
             }
         }
     }

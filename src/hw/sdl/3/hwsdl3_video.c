@@ -3,7 +3,7 @@
 #include <stdio.h>
 #include <string.h>
 
-#include "SDL.h"
+#include <SDL3/SDL.h>
 
 #include "hw.h"
 #include "comp.h"
@@ -50,13 +50,13 @@ static struct sdl_video_s {
     SDL_Texture *texture_upscaled;
 
     SDL_Rect blit_rect;
-    uint32_t pixel_format;
+    SDL_PixelFormat pixel_format;
 
     SDL_Surface *icon;
     SDL_Palette *iconpal;
 
-    /* SDL display number on which to run. */
-    int display;
+    /* SDL display on which to run. */
+    SDL_DisplayID display;
 
     int w_upscale, h_upscale;
     int actualh;
@@ -87,9 +87,49 @@ static struct sdl_video_s {
 
 /* -------------------------------------------------------------------------- */
 
+static SDL_DisplayID video_get_primary_display(void)
+{
+    SDL_DisplayID display = SDL_GetPrimaryDisplay();
+    int count;
+    SDL_DisplayID *displays = SDL_GetDisplays(&count);
+
+    if (displays != NULL) {
+        bool found = false;
+        for (int i = 0; i < count; ++i) {
+            if (displays[i] == display) {
+                found = true;
+                break;
+            }
+        }
+        if (!found && count > 0) {
+            display = displays[0];
+        }
+        SDL_free(displays);
+    }
+    return display;
+}
+
+static bool video_display_valid(void)
+{
+    int count;
+    SDL_DisplayID *displays = SDL_GetDisplays(&count);
+    bool valid = false;
+
+    if (displays != NULL) {
+        for (int i = 0; i < count; ++i) {
+            if (displays[i] == video.display) {
+                valid = true;
+                break;
+            }
+        }
+        SDL_free(displays);
+    }
+    return valid;
+}
+
 static void video_create_texture(void)
 {
-    const char *scaling_quality_str = NULL;
+    SDL_ScaleMode scaling_quality = SDL_SCALEMODE_NEAREST;
     if (video.texture != NULL) {
         SDL_DestroyTexture(video.texture);
     }
@@ -99,26 +139,28 @@ static void video_create_texture(void)
     */
     switch (hw_opt_scaling_quality) {
         case 1:
-            scaling_quality_str = "linear";
+            scaling_quality = SDL_SCALEMODE_LINEAR;
             break;
         case 2:
-            scaling_quality_str = "best";
+            scaling_quality = SDL_SCALEMODE_LINEAR;
             break;
         default:
-            scaling_quality_str = "nearest";
+            scaling_quality = SDL_SCALEMODE_NEAREST;
             break;
     }
-    SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, scaling_quality_str);
     /* Create the intermediate texture that the RGBA surface gets loaded into.
        The SDL_TEXTUREACCESS_STREAMING flag means that this texture's content
        is going to change frequently.
     */
-    log_message("SDL_CreateTexture: source, %d, %d, %s\n",
-                video.bufw, video.bufh, scaling_quality_str);
+    log_message("SDL_CreateTexture: source, %d, %d\n",
+                video.bufw, video.bufh);
     video.texture = SDL_CreateTexture(video.renderer,
                                       video.pixel_format,
                                       SDL_TEXTUREACCESS_STREAMING,
                                       video.bufw, video.bufh);
+    if (video.texture != NULL) {
+        SDL_SetTextureScaleMode(video.texture, scaling_quality);
+    }
 }
 
 static void video_create_upscaled_texture(bool force)
@@ -140,8 +182,8 @@ static void video_create_upscaled_texture(bool force)
        real world pixels, which are not necessarily equivalent to the screen's
        window size (because of highdpi).
     */
-    if (SDL_GetRendererOutputSize(video.renderer, &w, &h) != 0) {
-        log_fatal_and_die("SDL2: Failed to get renderer output size: %s\n", SDL_GetError());
+    if (!SDL_GetRenderOutputSize(video.renderer, &w, &h)) {
+        log_fatal_and_die("SDL3: Failed to get renderer output size: %s\n", SDL_GetError());
     }
 
     /* When the screen or window dimensions do not match the aspect ratio
@@ -177,8 +219,6 @@ static void video_create_upscaled_texture(bool force)
     SETMAX(w_upscale, 1);
     SETMAX(h_upscale, 1);
 
-    /* LimitTextureSize(&w_upscale, &h_upscale); TODO SDL2 */
-
     /* Create a new texture only if the upscale factors have actually changed. */
     if (h_upscale == video.h_upscale && w_upscale == video.w_upscale && !force) {
         return;
@@ -194,8 +234,6 @@ static void video_create_upscaled_texture(bool force)
        which looks much softer and smoother than "nearest" but does a better
        job at downscaling from the upscaled texture to screen.
     */
-    SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, "linear");
-
     log_message("SDL_CreateTexture: upscaled, %d, %d\n",
                 w_upscale * video.bufw, h_upscale * video.bufh);
     video.texture_upscaled = SDL_CreateTexture(video.renderer,
@@ -204,7 +242,9 @@ static void video_create_upscaled_texture(bool force)
                                 w_upscale * video.bufw,
                                 h_upscale * video.bufh
                              );
-
+    if (video.texture_upscaled != NULL) {
+        SDL_SetTextureScaleMode(video.texture_upscaled, SDL_SCALEMODE_LINEAR);
+    }
 }
 
 static void video_destroy_renderer(void)
@@ -221,6 +261,20 @@ static void video_destroy_renderer(void)
 }
 
 /* -------------------------------------------------------------------------- */
+
+static void video_set_presentation(void)
+{
+    SDL_RendererLogicalPresentation mode;
+
+    if (hw_opt_int_scaling) {
+        mode = SDL_LOGICAL_PRESENTATION_INTEGER_SCALE;
+    } else if (hw_opt_aspect_ratio_correct) {
+        mode = SDL_LOGICAL_PRESENTATION_LETTERBOX;
+    } else {
+        mode = SDL_LOGICAL_PRESENTATION_STRETCH;
+    }
+    SDL_SetRenderLogicalPresentation(video.renderer, video.bufw, video.actualh, mode);
+}
 
 static void video_render(int bufi)
 {
@@ -297,7 +351,7 @@ static void video_update(void)
             */
             flags = SDL_GetWindowFlags(video.window);
             SDL_GetWindowSize(video.window, &w, &h);
-            if ((flags & (SDL_WINDOW_FULLSCREEN_DESKTOP | SDL_WINDOW_FULLSCREEN | SDL_WINDOW_MAXIMIZED)) == 0) {
+            if ((flags & (SDL_WINDOW_FULLSCREEN | SDL_WINDOW_MAXIMIZED)) == 0) {
                 /* Adjust the window by resizing again so that the window is the right aspect ratio. */
                 if (hw_opt_autotrim || video.shrink || video.enlarge) {
                     video_adjust_window_size(&w, &h);
@@ -319,7 +373,16 @@ static void video_update(void)
     }
 
     if (video.palette_to_set) {
-        SDL_SetPaletteColors(video.screen->format->palette, video.color, 0, 256);
+        SDL_Palette *pal = SDL_GetSurfacePalette(video.screen);
+        if (pal == NULL) {
+            pal = SDL_CreatePalette(256);
+            if (pal != NULL) {
+                SDL_SetSurfacePalette(video.screen, pal);
+            }
+        }
+        if (pal != NULL) {
+            SDL_SetPaletteColors(pal, video.color, 0, 256);
+        }
         video.palette_to_set = false;
     }
 
@@ -336,7 +399,7 @@ static void video_update(void)
 
     if (video.texture_upscaled == NULL) {
         SDL_SetRenderTarget(video.renderer, NULL);
-        SDL_RenderCopy(video.renderer, video.texture, NULL, NULL);
+        SDL_RenderTexture(video.renderer, video.texture, NULL, NULL);
         SDL_RenderPresent(video.renderer);
         return;
     }
@@ -345,11 +408,11 @@ static void video_update(void)
        using hw_opt_scaling_quality integer scaling.
     */
     SDL_SetRenderTarget(video.renderer, video.texture_upscaled);
-    SDL_RenderCopy(video.renderer, video.texture, NULL, NULL);
+    SDL_RenderTexture(video.renderer, video.texture, NULL, NULL);
 
     /* Finally, render this upscaled texture to screen using linear scaling. */
     SDL_SetRenderTarget(video.renderer, NULL);
-    SDL_RenderCopy(video.renderer, video.texture_upscaled, NULL, NULL);
+    SDL_RenderTexture(video.renderer, video.texture_upscaled, NULL, NULL);
 
     /* Draw! */
     SDL_RenderPresent(video.renderer);
@@ -374,32 +437,26 @@ void hw_video_set_visible(bool visible)
     video.noblit = !visible;
 }
 
-#if SDL_VERSION_ATLEAST(2, 0, 18)
 bool hw_video_toggle_vsync(void)
 {
     hw_opt_vsync = !hw_opt_vsync;
-    SDL_RenderSetVSync(video.renderer, hw_opt_vsync);
+    SDL_SetRenderVSync(video.renderer, hw_opt_vsync ? 1 : 0);
     return true;
 }
-#endif
 
-#if SDL_VERSION_ATLEAST(2, 0, 5)
 bool hw_video_toggle_int_scaling(void)
 {
     hw_opt_int_scaling = !hw_opt_int_scaling;
-    SDL_RenderSetIntegerScale(video.renderer, hw_opt_int_scaling);
+    video_set_presentation();
     return true;
 }
-#endif
 
-#if SDL_VERSION_ATLEAST(2, 0, 12)
 bool hw_video_filter_next(void)
 {
     hw_opt_scaling_quality = (hw_opt_scaling_quality + 1) % 3;
-    SDL_SetTextureScaleMode(video.texture, hw_opt_scaling_quality);
+    SDL_SetTextureScaleMode(video.texture, (SDL_ScaleMode)hw_opt_scaling_quality);
     return true;
 }
-#endif
 
 /* -------------------------------------------------------------------------- */
 
@@ -411,8 +468,9 @@ static void video_center_window(int *x, int *y, int w, int h)
 {
     SDL_Rect bounds;
 
-    if (SDL_GetDisplayBounds(video.display, &bounds) < 0) {
-        log_warning("SDL2: Failed to read display bounds for display #%d!\n", video.display);
+    if (!SDL_GetDisplayBounds(video.display, &bounds)) {
+        log_warning("SDL3: Failed to read display bounds for display #%llu!\n",
+                    (unsigned long long)video.display);
         return;
     }
 
@@ -422,18 +480,17 @@ static void video_center_window(int *x, int *y, int w, int h)
 
 static void video_get_window_position(int *x, int *y, int w, int h)
 {
-    /* TODO SDL2 stored x/y */
+    /* TODO SDL3 stored x/y */
     *x = SDL_WINDOWPOS_UNDEFINED;
     *y = SDL_WINDOWPOS_UNDEFINED;
 
-    /* Check that video_display corresponds to a display that really exists,
+    /* Check that video.display corresponds to a display that really exists,
        and if it doesn't, reset it. */
-    if (video.display < 0 || video.display >= SDL_GetNumVideoDisplays()) {
-        log_warning("SDL2: We were configured to run on display #%d, "
-                    "but it no longer exists (max %d). Moving to display 0.\n",
-                    video.display, SDL_GetNumVideoDisplays() - 1
-                   );
-        video.display = 0;
+    if (!video_display_valid()) {
+        log_warning("SDL3: We were configured to run on display #%llu, "
+                    "but it no longer exists. Moving to the primary display.\n",
+                    (unsigned long long)video.display);
+        video.display = SDL_GetPrimaryDisplay();
     }
 
     /* in fullscreen mode, the window "position" still matters, because
@@ -457,15 +514,11 @@ static void video_window_destroy(void)
 static int video_sw_set(int w, int h)
 {
     int x, y;
-    int window_flags = 0, renderer_flags = 0;
-    SDL_DisplayMode mode;
-    SDL_RendererInfo info;
+    int window_flags = 0;
+    const char *renderer_name = NULL;
 
     /* In windowed mode, the window can be resized while the game is running. */
     window_flags = SDL_WINDOW_RESIZABLE;
-    /* Set the highdpi flag - this makes a big difference on Macs with
-       retina displays, especially when using small window sizes. */
-    window_flags |= SDL_WINDOW_ALLOW_HIGHDPI;
     if (hw_opt_borderless) {
         window_flags |= SDL_WINDOW_BORDERLESS;
     }
@@ -473,31 +526,13 @@ static int video_sw_set(int w, int h)
         if (hw_opt_screen_fsw && hw_opt_screen_fsh) {
             w = hw_opt_screen_fsw;
             h = hw_opt_screen_fsh;
-            window_flags |= SDL_WINDOW_FULLSCREEN;
-        } else {
-            window_flags |= SDL_WINDOW_FULLSCREEN_DESKTOP;
         }
+        window_flags |= SDL_WINDOW_FULLSCREEN;
     }
-    {
-        int real_w = w, real_h = h;
-        if (window_flags & SDL_WINDOW_FULLSCREEN_DESKTOP) {
-            SDL_Rect bounds;
-            if (SDL_GetDisplayBounds(video.display, &bounds) < 0) {
-                log_warning("SDL2: Failed to read display bounds for display #%d!\n", video.display);
-            } else {
-                real_w = bounds.w;
-                real_h = bounds.h;
-            }
-        }
-        hw_mouse_set_scale(real_w, real_h);
-    }
-    /* Create window and renderer contexts. We leave the window position "undefined".
-       If "window_flags" contains the fullscreen flag (see above), then w and h are ignored.
-    */
     video_get_window_position(&x, &y, w, h);
     if (!video.window) {
-        log_message("SDL_CreateWindow(0, %i, %i, %i, %i, 0x%x)\n", x, y, w, h, window_flags);
-        video.window = SDL_CreateWindow(0, x, y, w, h, window_flags);
+        log_message("SDL_CreateWindow(%i, %i, %i, %i, 0x%x)\n", x, y, w, h, window_flags);
+        video.window = SDL_CreateWindow(PACKAGE_NAME " " VERSION_STR, w, h, window_flags);
         if (!video.window) {
             log_error("SDL_CreateWindow failed: %s\n", SDL_GetError());
             return -1;
@@ -508,47 +543,29 @@ static int video_sw_set(int w, int h)
         if (video.icon) {
             SDL_SetWindowIcon(video.window, video.icon);
         }
+        /* Place the window on the selected display when running fullscreen. */
+        if (hw_opt_fullscreen) {
+            SDL_SetWindowPosition(video.window, x, y);
+        }
     }
-    /* The SDL_RENDERER_TARGETTEXTURE flag is required to render the
-       intermediate texture into the upscaled texture.
-    */
-    renderer_flags = SDL_RENDERER_TARGETTEXTURE;
-    if (SDL_GetCurrentDisplayMode(video.display, &mode) != 0) {
-        log_error("SDL2: Could not get display mode for video display #%d: %s\n", video.display, SDL_GetError());
+    video_destroy_renderer();
+    video.renderer = SDL_CreateRenderer(video.window, NULL);
+    if (video.renderer == NULL) {
+        log_error("SDL3: Error creating renderer for screen window: %s\n", SDL_GetError());
         return -1;
+    }
+    renderer_name = SDL_GetRendererName(video.renderer);
+    if (renderer_name != NULL) {
+        log_message("SDL_GetRendererInfo: %s\n", renderer_name);
     }
     /* Turn on vsync */
-    if (hw_opt_vsync) {
-        renderer_flags |= SDL_RENDERER_PRESENTVSYNC;
-    }
+    SDL_SetRenderVSync(video.renderer, (hw_opt_vsync && !hw_opt_force_sw) ? 1 : 0);
 
-    if (hw_opt_force_sw) {
-        renderer_flags |= SDL_RENDERER_SOFTWARE;
-        renderer_flags &= ~SDL_RENDERER_PRESENTVSYNC;
-    }
-
-    video_destroy_renderer();
-    video.renderer = SDL_CreateRenderer(video.window, -1, renderer_flags);
-    if (video.renderer == NULL) {
-        log_error("SDL2: Error creating renderer for screen window: %s\n", SDL_GetError());
-        return -1;
-    }
-    if (!SDL_GetRendererInfo(video.renderer, &info)) {
-        log_message("SDL_GetRendererInfo: %s%s%s\n",
-                    info.name,
-                    (info.flags & SDL_RENDERER_ACCELERATED) ? ", accelerated" : "",
-                    (info.flags & SDL_RENDERER_PRESENTVSYNC) ? ", vsync" : "");
-    }
-    /* Important: Set the "logical size" of the rendering context. At the same
+    /* Important: Set the "logical presentation" of the rendering context. At the same
        time this also defines the aspect ratio that is preserved while scaling
        and stretching the texture into the window.
     */
-    SDL_RenderSetLogicalSize(video.renderer, video.bufw, video.actualh);
-
-    /* Force integer scales for resolution-independent rendering. */
-#if SDL_VERSION_ATLEAST(2, 0, 5)
-    SDL_RenderSetIntegerScale(video.renderer, hw_opt_int_scaling);
-#endif
+    video_set_presentation();
 
     /* Blank out the full screen area in case there is any junk in
        the borders that won't otherwise be overwritten.
@@ -559,30 +576,24 @@ static int video_sw_set(int w, int h)
 
     /* Create the 8-bit paletted screenbuffer surface. */
     if (video.screen == NULL) {
-        video.screen = SDL_CreateRGBSurface(0, video.bufw, video.bufh, 8, 0, 0, 0, 0);
-        SDL_FillRect(video.screen, NULL, 0);
+        video.screen = SDL_CreateSurface(video.bufw, video.bufh, SDL_PIXELFORMAT_INDEX8);
+        SDL_FillSurfaceRect(video.screen, NULL, 0);
     }
     /* Format of interbuffer must match the screen pixel format
        because we copy the surface data into the texture.
     */
     if (video.interbuffer == NULL) {
-        unsigned int rmask, gmask, bmask, amask;
-        int bpp;
-        log_message("video.pixel_format: %s\n", SDL_GetPixelFormatName(video.pixel_format));
-        if (SDL_PixelFormatEnumToMasks(video.pixel_format, &bpp, &rmask, &gmask, &bmask, &amask)) {
-            log_message("SDL_PixelFormatEnumToMasks(%x) -> %d %x %x %x %x\n", video.pixel_format, bpp, rmask, gmask, bmask, amask);
-            if (bpp < 15) {
-                log_error("Unsupported bits per pixel: %d\n", bpp);
-                return -1;
-            }
-            video.interbuffer = SDL_CreateRGBSurface(0, video.bufw, video.bufh, bpp, rmask, gmask, bmask, amask);
+        const SDL_PixelFormatDetails *format = SDL_GetPixelFormatDetails(video.pixel_format);
+        if (format != NULL && format->bits_per_pixel >= 15) {
+            log_message("video.pixel_format: %s\n", SDL_GetPixelFormatName(video.pixel_format));
+            video.interbuffer = SDL_CreateSurface(video.bufw, video.bufh, video.pixel_format);
             if (video.interbuffer == NULL) {
-                log_message("SDL_CreateRGBSurface(): %s\n", SDL_GetError());
+                log_message("SDL_CreateSurface(): %s\n", SDL_GetError());
                 return -1;
             }
-            SDL_FillRect(video.interbuffer, NULL, 0);
+            SDL_FillSurfaceRect(video.interbuffer, NULL, 0);
         } else {
-            log_message("SDL_PixelFormatEnumToMasks(%x): %s\n", video.pixel_format, SDL_GetError());
+            log_message("SDL_GetPixelFormatDetails(%x): %s\n", (unsigned int)video.pixel_format, SDL_GetError());
             return -1;
         }
     }
@@ -610,9 +621,14 @@ static void hw_video_update_actual_h(void)
 
 /* -------------------------------------------------------------------------- */
 
-int hw_video_get_window_id(void)
+SDL_WindowID hw_video_get_window_id(void)
 {
     return SDL_GetWindowID(video.window);
+}
+
+SDL_Window *hw_video_get_window(void)
+{
+    return video.window;
 }
 
 int hw_video_resize(int w, int h)
@@ -681,7 +697,7 @@ int hw_video_init(int w, int h)
     video.interbuffer = NULL;
     video.texture = NULL;
     video.texture_upscaled = NULL;
-    video.display = 0;
+    video.display = video_get_primary_display();
     video.w_upscale = 0;
     video.h_upscale = 0;
     video.noblit = false;
@@ -703,21 +719,25 @@ int hw_video_init(int w, int h)
         h = hw_opt_screen_winh;
     } else {
         SDL_Rect bounds;
-        if (SDL_GetDisplayUsableBounds(video.display, &bounds) != 0) {
-            log_error("SDL2: Could not get display usable bounds for video display #%d: %s\n", video.display, SDL_GetError());
+        if (!SDL_GetDisplayUsableBounds(video.display, &bounds)) {
+            log_error("SDL3: Could not get display usable bounds for display #%llu: %s\n",
+                      (unsigned long long)video.display, SDL_GetError());
             return -1;
         }
         int maxw = bounds.w;
         int maxh = bounds.h;
-        {
+        if (video.window != NULL) {
             int top, left, bottom, right;
-            if (SDL_GetWindowBordersSize(video.window, &top, &left, &bottom, &right) == 0) {
+            if (SDL_GetWindowBordersSize(video.window, &top, &left, &bottom, &right)) {
                 maxw -= (left + right);
                 maxh -= (top + bottom);
             } else {
                 maxw -= 50;
                 maxh -= 50;
             }
+        } else {
+            maxw -= 50;
+            maxh -= 50;
         }
         {
             int scale_w = maxw / video.bufw;
@@ -745,19 +765,19 @@ void hw_video_shutdown(void)
 {
     video_window_destroy();
     if (video.screen) {
-        SDL_FreeSurface(video.screen);
+        SDL_DestroySurface(video.screen);
         video.screen = NULL;
     }
     if (video.interbuffer) {
-        SDL_FreeSurface(video.interbuffer);
+        SDL_DestroySurface(video.interbuffer);
         video.interbuffer = NULL;
     }
     if (video.icon) {
-        SDL_FreeSurface(video.icon);
+        SDL_DestroySurface(video.icon);
         video.icon = NULL;
     }
     if (video.iconpal) {
-        SDL_FreePalette(video.iconpal);
+        SDL_DestroyPalette(video.iconpal);
         video.iconpal = NULL;
     }
     lib_free(video.buf[0]);
@@ -768,36 +788,30 @@ void hw_video_shutdown(void)
 
 void hw_video_input_grab(bool grab)
 {
-    if (hw_opt_relmouse || !hw_opt_nograbmouse) {
-        SDL_SetWindowGrab(video.window, grab);
-    }
-    if (hw_opt_relmouse) {
-        SDL_SetRelativeMouseMode(grab);
-    }
+    if (!hw_opt_nograbmouse) {
+        SDL_SetWindowMouseGrab(video.window, grab);
+        SDL_SetWindowRelativeMouseMode(video.window, hw_opt_relmouse && grab);
+    }      
 }
 
 void hw_video_mouse_warp(int mx, int my)
 {
-#if SDL_VERSION_ATLEAST(2, 0, 18)
     if (!hw_opt_relmouse) {
-        int x, y;
+        float x, y;
         float xcheck, ycheck;
         if (hw_opt_aspect_ratio_correct) {
             my = my * 6 / 5;
         }
-        SDL_RenderLogicalToWindow(video.renderer, mx, my, &x, &y);
-        SDL_RenderWindowToLogical(video.renderer, x, y, &xcheck, &ycheck);
+        SDL_RenderCoordinatesToWindow(video.renderer, (float)mx, (float)my, &x, &y);
+        SDL_RenderCoordinatesFromWindow(video.renderer, x, y, &xcheck, &ycheck);
         if (mx > xcheck) {
-            ++x;
+            x += 1.0f;
         }
         if (my > ycheck) {
-            ++y;
+            y += 1.0f;
         }
         SDL_WarpMouseInWindow(video.window, x, y);
     }
-#else
-    mouse_set_xy_from_hw(mx, my);
-#endif
 }
 
 int hw_icon_set(const uint8_t *data, const uint8_t *pal, int w, int h)
@@ -806,9 +820,9 @@ int hw_icon_set(const uint8_t *data, const uint8_t *pal, int w, int h)
     SDL_Surface *icon;
     Uint8 *p;
     video.icon = NULL;
-    icon = SDL_CreateRGBSurface(SDL_SWSURFACE, w, h, 8, 0, 0, 0, 0);
+    icon = SDL_CreateSurface(w, h, SDL_PIXELFORMAT_INDEX8);
     if (!icon) {
-        log_error("Icon: SDL_CreateRGBSurface failed!\n");
+        log_error("Icon: SDL_CreateSurface failed!\n");
         return -1;
     }
     p = (Uint8 *)icon->pixels;
@@ -826,22 +840,22 @@ int hw_icon_set(const uint8_t *data, const uint8_t *pal, int w, int h)
     color[0].a = 0;
     {
         SDL_Palette *sdlpal;
-        sdlpal = SDL_AllocPalette(256);
+        sdlpal = SDL_CreatePalette(256);
         if (!sdlpal) {
-            log_error("Icon: SDL_AllocPalette failed!\n");
-            SDL_FreeSurface(icon);
+            log_error("Icon: SDL_CreatePalette failed!\n");
+            SDL_DestroySurface(icon);
             return false;
         }
-        if (SDL_SetPaletteColors(sdlpal, color, 0, 256)) {
+        if (!SDL_SetPaletteColors(sdlpal, color, 0, 256)) {
             log_error("Icon: SetPaletteColors failed!\n");
-            SDL_FreePalette(sdlpal);
-            SDL_FreeSurface(icon);
+            SDL_DestroyPalette(sdlpal);
+            SDL_DestroySurface(icon);
             return false;
         }
-        if (SDL_SetSurfacePalette(icon, sdlpal)) {
+        if (!SDL_SetSurfacePalette(icon, sdlpal)) {
             log_error("Icon: SetSurfacePalette failed! %s\n", SDL_GetError());
-            SDL_FreePalette(sdlpal);
-            SDL_FreeSurface(icon);
+            SDL_DestroyPalette(sdlpal);
+            SDL_DestroySurface(icon);
             return false;
         }
         video.iconpal = sdlpal;
